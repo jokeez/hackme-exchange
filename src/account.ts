@@ -464,7 +464,8 @@ function renderDepositCard(
                 ? ` (<span class="mono">${escapeHtml(session.address)}</span>)`
                 : ""
             }. Login ≠ deposit.</span>
-          </div>`
+          </div>
+          <p class="muted small acct-cash-hint acct-dep-support">Deposit missing after an hour, or sent on the wrong network? Email <a href="mailto:support@hackme.tech">support@hackme.tech</a> with the transaction hash.</p>`
               : `<div class="acct-cash-actions">
             <button type="button" class="btn-sm" id="btn-sync-node">↻ Sync HMC/SUP from node</button>
             <a class="btn-sm btn-secondary" href="${escapeHtml(nodeWalletUrl())}" id="link-acct-wallet" target="_blank" rel="noopener noreferrer">${isHubEmbed() ? "Open Hub wallet" : "Open node wallet"}</a>
@@ -550,6 +551,7 @@ function renderWithdrawCard(
             <button type="button" class="btn-sm" id="btn-acct-jump-2fa">Open 2FA</button>
           </div>`
           }
+          <p class="muted small acct-cash-hint cex-wd-support">Withdrawal stuck, or pending longer than 24 hours? Email <a href="mailto:support@hackme.tech">support@hackme.tech</a> with the request ID. Support never asks for your recovery file, private key or 2FA secret, and never asks you to send coins anywhere to unlock a balance.</p>
         </article>`;
 }
 
@@ -607,7 +609,7 @@ function renderCashDock(
       <div class="acct-cash-panel" data-cash-panel="withdraw" id="acct-cash-withdraw" hidden>
         ${renderWithdrawCard(labOn, labLive, session, opts?.deskEdge, opts?.wallet ?? null, !!opts?.totpEnabled)}
       </div>
-      <p class="acct-info-links"><a href="/info/buy.html" rel="noopener">How to buy HMC</a><a href="/info/reserves.html" rel="noopener">Proof of reserves</a></p>
+      <p class="acct-info-links"><a href="/info/buy.html" rel="noopener">How to buy HMC</a><a href="/info/reserves.html" rel="noopener">Proof of reserves</a><a href="mailto:support@hackme.tech">Contact support</a></p>
       ${
         labOn
           ? `<details class="lab-ops acct-cash-ops" data-ui="wd-complete-cli">

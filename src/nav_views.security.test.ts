@@ -160,9 +160,13 @@ describe("Account view XSS / DOM sinks", () => {
       const href = a.getAttribute("href") || "";
       if (href.startsWith("#")) continue;
       // Same-origin paths ("/info/…", never protocol-relative "//host") cannot carry a script
-      // scheme; everything else must be http(s).
+      // scheme; mailto: is allowed for the one support address and nothing else — a query
+      // string on it would let a prefilled body ride along; everything else must be http(s).
       if (/^\/(?!\/)/.test(href)) {
         expect(href).not.toMatch(/[\s<>"'`]/);
+      } else if (href.toLowerCase().startsWith("mailto:")) {
+        expect(href).toBe("mailto:support@hackme.tech");
+        continue;
       } else {
         expect(href).toMatch(/^https?:\/\//);
       }
