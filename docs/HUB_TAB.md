@@ -11,7 +11,7 @@ Hub (hackme.tech or :8080)  --tab Exchange-->  iframe  exchange.hackme.tech/?emb
 - SPA code lives in **this repository** (not inside the HackMe git tree).
 - Hub tab is **Exchange**, not Market (`#orders` = useful-PoW/fuzz market; HMS Market = storage).
 - Node Wallet remains `#wallet` (hub chrome + SPA System → Hub wallet via `postMessage`).
-- **Soft-launch GO:** public SPA on `https://exchange.hackme.tech` with same-origin `/desk-api` when `VITE_PUBLIC_DESK_CONNECT=1`. Matching / deposit / withdraw **ON** (ops-gated withdraw + TOTP). Hub (`132…`) must not host the exchange edge.
+- **Soft-launch GO:** public SPA on `https://exchange.hackme.tech` with same-origin `/desk-api` when `VITE_PUBLIC_DESK_CONNECT=1`. Matching / deposit / withdraw **ON** (ops-gated withdraw + TOTP). The hub must not host the exchange edge.
 - **USDT real custody:** still HOLD until partner bridge; paper/lab mint for testing only.
 
 ## Embed chrome

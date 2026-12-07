@@ -2,9 +2,9 @@
 
 **Status:** **Full GO (2026-10-09)** — matching `ok` · deposit/withdraw **ON** · USDT BSC watch + Didit TM manual · BTC hot custody **HOLD**.  
 **Scope:** public desk live book/orders + HMC/SUP custody. Caps: `max_open_orders=96`, `price_band_bps=1500`, `min_notional=1e6`.  
-Ops canon: `hackme-exchange-ops/docs/FULL_GO_CHECKLIST.md`.
+Ops canon: internal ops runbook (not public).
 
-Hub VPS (`132…`) must **never** run the exchange edge. Paper SPA stays on `exchange-origin-vps`.
+The hub node and the exchange edge run on separate hosts; the hub must **never** run the exchange edge.
 
 ---
 
@@ -83,8 +83,8 @@ EX_MATCHING_GO=1 EX_CUSTODY_GO=1 npm run smoke:matching-sec
 
 Asserts: health GO + caps, book 200, place authz, CSRF on logout, cookie HttpOnly/Secure/SameSite=Strict, no evil CORS ACAO, admin closed, metrics/openapi closed, post-logout unauthorized.
 
-API sibling: `hackme-exchange-api/scripts/matching_go_hold_probe.sh` · `ops_drill_matching_rollback.sh`.  
-Ops flip plan: `hackme-exchange-ops/docs/RUNBOOK_MATCHING_GO.md`.
+API sibling: hold-probe and rollback-drill scripts live in the private API repo.  
+Ops flip plan: internal ops runbook (not public).
 
 ---
 
@@ -111,7 +111,7 @@ Global notional soft-launch: rely on min notional + open-order cap + trade rate;
 | Rollback: set `matching=disabled` → SPA pills show HOLD → book 503 | [x] Unit + `ops_drill_matching_rollback.sh` + **2026-10-01** `matching_go_staging_drill.sh` live→rollback (re-confirmed same day) |
 | Cutover marker / changelog entry | [ ] At GO time |
 | Hub embed still paper-safe if matching OFF | [x] `useLabMatching` loopback-only + `useDeskMatching` health-gated + hold probes |
-| GO flag-flip runbook | [x] `hackme-exchange-ops/docs/RUNBOOK_MATCHING_GO.md` |
+| GO flag-flip runbook | [x] internal ops runbook (not public) |
 | Staging live→rollback drill | [x] `scripts/matching_go_staging_drill.sh` (**2026-10-01** re-run green — live window + HOLD restored) |
 | Public slim health soft-launch caps | [x] Live Full GO — `max_open_orders=96`, deposit/withdraw ON |
 
@@ -133,9 +133,9 @@ Global notional soft-launch: rely on min notional + open-order cap + trade rate;
 
 | Role | Name | Date | Notes |
 |------|------|------|-------|
-| Ops | kapa | 2026-10-01 | Flag flip per RUNBOOK_MATCHING_GO · soft-launch caps 20/30/±1500 |
-| Security | kapa | 2026-10-01 | Gates 1.x green · smoke:matching-sec + hold probe + staging drill |
-| Product | kapa (chat GO) | 2026-10-01 | Soft-launch · deposit/withdraw remain OFF |
+| Ops | maintainer | 2026-10-01 | Flag flip per internal runbook · soft-launch caps 20/30/±1500 |
+| Security | maintainer | 2026-10-01 | Gates 1.x green · smoke:matching-sec + hold probe + staging drill |
+| Product | maintainer | 2026-10-01 | Soft-launch · deposit/withdraw remain OFF |
 
 **GO command (ops only):** enable matching on desk API → verify §3 → announce.  
 **ABORT:** disable matching flag immediately; leave deposit/withdraw off.
