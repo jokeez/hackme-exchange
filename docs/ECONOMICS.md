@@ -40,7 +40,7 @@
 
 ### VIP schedule (canonical — API truth)
 
-Lab matching implements this table in `hackme-exchange-api/internal/fees/fees.go`. Demo `VIP_TIERS` must stay identical.
+Lab matching implements this table in the private matching API's fee module. Demo `VIP_TIERS` must stay identical.
 
 | Tier | 30d vol (USDT) | Maker | Taker |
 |------|----------------|-------|-------|
