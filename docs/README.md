@@ -8,7 +8,7 @@ Open-source Spot UI. Soft-launch matching + HMC/SUP custody are **GO**; USDT = B
 |---------|------|
 | HackMe hub | [github.com/jokeez/hackme](https://github.com/jokeez/hackme) · [hackme.tech](https://hackme.tech) |
 | Desk SPA | [exchange.hackme.tech](https://exchange.hackme.tech) · [../README.md](../README.md) |
-| Matching API | Private sibling [`hackme-exchange-api`](https://github.com/jokeez/hackme-exchange-api) · public via same-origin `/desk-api` |
+| Matching API | Private sibling repo · public via same-origin `/desk-api` |
 
 > GitHub repo name: **`jokeez/hackme-exchange`**. Local checkouts are often named `hackme-exchange-demo`.
 
