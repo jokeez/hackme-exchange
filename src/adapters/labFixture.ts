@@ -58,7 +58,7 @@ export function longAddressFromPubKey(pub: Uint8Array): string {
 /** Accept legacy-16 or long-64; returns lowercase canonical form (not collapsed). */
 export function normalizeHmcAddress(address: string): string | null {
   const a = address.trim();
-  if (!/^HMC-[0-9a-fA-F]{16}$/.test(a) && !/^HMC-[0-9a-fA-F]{64}$/.test(a)) return null;
+  if (!/^hmc-[0-9a-fA-F]{16}$/i.test(a) && !/^hmc-[0-9a-fA-F]{64}$/i.test(a)) return null;
   return `HMC-${a.slice(4).toLowerCase()}`;
 }
 
