@@ -64,6 +64,9 @@ describe("validateLabWithdrawDestination (API-aligned)", () => {
     expect(validateLabWithdrawDestination("HMC", self, self).ok).toBe(false);
     expect(validateLabWithdrawDestination("HMC", self, self.toLowerCase()).ok).toBe(false);
     expect(validateLabWithdrawDestination("HMC", "HMC-0123456789abcdef", self).ok).toBe(true);
+    const selfLong = self + "a".repeat(48);
+    expect(validateLabWithdrawDestination("HMC", selfLong, self).ok).toBe(false);
+    expect(validateLabWithdrawDestination("HMC", "HMC-0123456789abcdef" + "b".repeat(48), self).ok).toBe(true);
   });
 });
 

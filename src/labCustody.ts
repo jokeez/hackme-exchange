@@ -3,6 +3,7 @@
  * hackme-exchange-api `ledger.ValidateWithdrawDestination`.
  */
 
+import { accountIdentityHmc } from "./adapters/labFixture";
 import { isDeskConnectEnabled, isLabLoopbackApi } from "./config/integration";
 import { NATIVE_WITHDRAW_MIN, USDT_WITHDRAW_MIN } from "./custodyLimits";
 
@@ -56,8 +57,10 @@ export function validateLabWithdrawDestination(
     return { ok: false, hint: "Destination too long (max 128)" };
   }
   const self = (selfAddress || "").trim();
-  // The long form of your own address (same key) is your account too.
-  if (self && (dest.toLowerCase() === self.toLowerCase() || (dest.length === 68 && dest.slice(0, 20).toLowerCase() === self.toLowerCase()))) {
+  // Match API: AccountIdentity(dest) == session account (long collapses to legacy-16).
+  const selfId = accountIdentityHmc(self);
+  const destId = accountIdentityHmc(dest);
+  if (selfId && destId && selfId === destId) {
     return { ok: false, hint: "Cannot withdraw to your own account address" };
   }
   // HMC + SUP share the Ed25519 rail (API ValidateWithdrawDestination).
