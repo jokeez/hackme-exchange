@@ -12,7 +12,7 @@
 import * as ed from "@noble/ed25519";
 import { sha512 } from "@noble/hashes/sha512";
 import { authChallenge, authVerify, type ExchangeApiError, type VerifyResponse } from "./exchangeApi";
-import { addressFromPubKey, signLabFixtureMessage } from "./labFixture";
+import { addressFromPubKey, longAddressFromPubKey, signLabFixtureMessage } from "./labFixture";
 import { isDeskConnectEnabled, isExchangeApiWired, isLabLoopbackApi } from "../config/integration";
 
 ed.etc.sha512Sync ??= (...m: Uint8Array[]) => sha512(ed.etc.concatBytes(...m));
@@ -295,6 +295,7 @@ export function parseDeskSeedImport(
 export type DeskWalletIdentity = {
   label: "browser desk wallet";
   address: string;
+  longAddress: string;
   pubkeyHex: string;
   seedHex: string;
 };
@@ -303,10 +304,12 @@ export function deskWalletIdentity(seedHex = loadOrCreateDeskSeed()): DeskWallet
   const seed = hexToBytes(seedHex);
   const pub = ed.getPublicKey(seed);
   const address = addressFromPubKey(pub);
+  const longAddress = longAddressFromPubKey(pub);
   rememberLastAddress(address);
   return {
     label: "browser desk wallet",
     address,
+    longAddress,
     pubkeyHex: bytesToHex(pub),
     seedHex,
   };
@@ -354,13 +357,13 @@ export async function deskWalletConnect(
     resolved = loadOrCreateDeskSeed();
   }
   const wallet = deskWalletIdentity(resolved);
-  const ch = await authChallenge(wallet.address);
+  const ch = await authChallenge(wallet.longAddress);
   if ("ok" in ch && ch.ok === false) return ch;
   const challenge = ch as Exclude<typeof ch, ExchangeApiError>;
   const sig = signLabFixtureMessage(challenge.message, wallet.seedHex);
   const verified = await authVerify({
     challenge_id: challenge.challenge_id,
-    address: wallet.address,
+    address: wallet.longAddress,
     pubkey_ed25519: wallet.pubkeyHex,
     sig_ed25519: sig,
   });

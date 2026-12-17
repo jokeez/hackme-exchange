@@ -23,7 +23,10 @@ export const LAB_FIXTURE_SEED_HEX =
 export type LabFixtureIdentity = {
   /** DEMO/LAB banner */
   label: "DEMO/LAB fixture";
+  /** Legacy HMC- + 16 hex (exchange account key). */
   address: string;
+  /** Economics v2 long form of the same key. */
+  longAddress: string;
   pubkeyHex: string;
   seedHex: string;
 };
@@ -40,16 +43,31 @@ function bytesToHex(b: Uint8Array): string {
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
-/** HMC- + first 16 hex of sha256(ed25519 pubkey) — HackMe address format. */
+/** HMC- + first 16 hex of sha256(ed25519 pubkey) — legacy account key. */
 export function addressFromPubKey(pub: Uint8Array): string {
   const sum = sha256(pub);
   return `HMC-${bytesToHex(sum).slice(0, 16)}`;
 }
 
+/** HMC- + full sha256(ed25519 pubkey) — Economics v2 long form (same key, distinct on-chain account). */
+export function longAddressFromPubKey(pub: Uint8Array): string {
+  const sum = sha256(pub);
+  return `HMC-${bytesToHex(sum)}`;
+}
+
+/** Accept legacy-16 or long-64; returns lowercase canonical form (not collapsed). */
 export function normalizeHmcAddress(address: string): string | null {
   const a = address.trim();
-  if (!/^HMC-[0-9a-fA-F]{16}$/.test(a)) return null;
+  if (!/^HMC-[0-9a-fA-F]{16}$/.test(a) && !/^HMC-[0-9a-fA-F]{64}$/.test(a)) return null;
   return `HMC-${a.slice(4).toLowerCase()}`;
+}
+
+/** Exchange account identity: long collapses to legacy-16 (same as desk AccountIdentity). */
+export function accountIdentityHmc(address: string): string | null {
+  const n = normalizeHmcAddress(address);
+  if (!n) return null;
+  if (n.length === 4 + 64) return n.slice(0, 4 + 16);
+  return n;
 }
 
 export function labFixtureIdentity(seedHex = LAB_FIXTURE_SEED_HEX): LabFixtureIdentity {
@@ -62,6 +80,7 @@ export function labFixtureIdentity(seedHex = LAB_FIXTURE_SEED_HEX): LabFixtureId
   return {
     label: "DEMO/LAB fixture",
     address: addressFromPubKey(pub),
+    longAddress: longAddressFromPubKey(pub),
     pubkeyHex: bytesToHex(pub),
     seedHex,
   };
@@ -98,13 +117,14 @@ export async function labFixtureConnect(
     };
   }
   const fixture = labFixtureIdentity(seedHex);
-  const ch = await authChallenge(fixture.address);
+  // Prefer long form for auth; exchange maps it to the legacy account key.
+  const ch = await authChallenge(fixture.longAddress);
   if ("ok" in ch && ch.ok === false) return ch;
   const challenge = ch as Exclude<typeof ch, ExchangeApiError>;
   const sig = signLabFixtureMessage(challenge.message, seedHex);
   const verified = await authVerify({
     challenge_id: challenge.challenge_id,
-    address: fixture.address,
+    address: fixture.longAddress,
     pubkey_ed25519: fixture.pubkeyHex,
     sig_ed25519: sig,
   });
