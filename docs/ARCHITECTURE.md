@@ -10,7 +10,7 @@ Topology for the open-source SPA + public soft-launch matching. USDT = Didit TM 
              │ iframe / deep link                  │
              ▼                                     │
 ┌────────────────────────────┐                     │
-│  exchange.hackme.tech      │  CF → exchange-origin-vps  │
+│  exchange.hackme.tech      │  CF → the origin host  │
 │  static SPA (Caddy)        │  /desk-api → desk   │
 │  Desk Connect + matching   │  (soft-launch GO)   │
 └────────────────────────────┘                     │
@@ -18,20 +18,20 @@ Topology for the open-source SPA + public soft-launch matching. USDT = Didit TM 
 Public desk soft-launch (matching ON)              │
 ┌────────────────────────────┐                     │
 │  exchange-api.hackme.tech  │  CF → Caddy →       │
-│  (api.exchange fallback)   │  127.0.0.1:18444    │
+│  (api.exchange fallback)   │  private loopback    │
 └────────────────────────────┘                     │
                                                    │
-Private C2 (SSH / loopback) — same VPS             │
+Private backend (not publicly reachable)             │
 ┌────────────────────────────┐                     │
-│  exchange-origin-vps              │                     │
-│  exchange-api staging      │  127.0.0.1:18444    │
-│  TLS wrapper               │  127.0.0.1:8443     │
-│  Postgres                  │  127.0.0.1:54330    │
+│  the origin host              │                     │
+│  exchange-api staging      │  private loopback    │
+│  TLS wrapper               │  private loopback     │
+│  Postgres                  │  private loopback    │
 └────────────────────────────┘                     │
                                                    │
 ┌────────────────────────────┐                     │
-│  132.243… mining hub       │  pool / node only   │
-│  hackme-node :18080        │  (not exchange edge)│
+│  mining hub                 │  pool / node only   │
+│  hackme-node                │  (not exchange edge)│
 └────────────────────────────┘                     │
 ```
 

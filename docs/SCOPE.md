@@ -38,11 +38,11 @@
 
 | Role | Host |
 |------|------|
-| Paper SPA / Caddy | `exchange-origin-vps` · `exchange.hackme.tech` |
+| Paper SPA / Caddy | `the origin host` · `exchange.hackme.tech` |
 | Same-origin desk proxy | `https://exchange.hackme.tech/desk-api/*` → loopback API (Strict cookies; SPA CSP `connect-src 'self'`) |
 | Public desk API | `exchange-api.hackme.tech` (CF) for ops/probes — **not** in SPA CSP |
-| Private C2 API (loopback) | **same** `exchange-origin-vps` — soft-launch trading ON |
-| Mining hub / node | `132.243.112.100` — **not** exchange edge |
+| Private backend API (loopback) | the **same** host — soft-launch trading ON |
+| Mining hub / node | a separate host — **not** exchange edge |
 
 ---
 

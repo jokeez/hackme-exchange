@@ -11,7 +11,7 @@ Hub (hackme.tech or :8080)  --tab Exchange-->  iframe  exchange.hackme.tech/?emb
 - SPA code lives in **this repository** (not inside the HackMe git tree).
 - Hub tab is **Exchange**, not Market (`#orders` = useful-PoW/fuzz market; HMS Market = storage).
 - Node Wallet remains `#wallet` (hub chrome + SPA System → Hub wallet via `postMessage`).
-- **Soft-launch GO:** public SPA on `https://exchange.hackme.tech` with same-origin `/desk-api` when `VITE_PUBLIC_DESK_CONNECT=1`. Matching / deposit / withdraw **ON** (ops-gated withdraw + TOTP). Hub (`132…`) must not host the exchange edge.
+- **Soft-launch GO:** public SPA on `https://exchange.hackme.tech` with same-origin `/desk-api` when `VITE_PUBLIC_DESK_CONNECT=1`. Matching / deposit / withdraw **ON** (ops-gated withdraw + TOTP). The hub must not host the exchange edge.
 - **USDT real custody:** still HOLD until partner bridge; paper/lab mint for testing only.
 
 ## Embed chrome
@@ -55,7 +55,7 @@ Empty `document.referrer` on production hostname falls back to `https://hackme.t
 
 Paper build ships `frame-ancestors` in HTML meta **and** origin must send the same
 policy as an **HTTP** `Content-Security-Policy` header. Live origin is **Caddy** on
-`exchange-origin-vps` — see HackMe [`scripts/ops/caddy/exchange.Caddyfile`](https://github.com/jokeez/hackme/blob/main/scripts/ops/caddy/exchange.Caddyfile)
+`the origin host` — see HackMe [`scripts/ops/caddy/exchange.Caddyfile`](https://github.com/jokeez/hackme/blob/main/scripts/ops/caddy/exchange.Caddyfile)
 (legacy nginx sketch: `scripts/ops/nginx/hackme-exchange-domain.tls.conf`).
 Browsers ignore `frame-ancestors` in `<meta http-equiv>` — header is the real gate.
 

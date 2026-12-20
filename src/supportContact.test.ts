@@ -45,6 +45,23 @@ describe("support contact", () => {
     }
   });
 
+  it("is not left for Cloudflare to obfuscate", () => {
+    // Scrape Shield rewrites a bare mailto: in served HTML to /cdn-cgi/l/email-protection and
+    // renders "[email protected]" until its script runs — the live pages did exactly that
+    // until 2026-12-02. A customer reading with JavaScript off then has no address at all.
+    for (const rel of INFO_PAGES) {
+      const html = readFileSync(join(ROOT, rel), "utf8");
+      const idx = html.indexOf(`mailto:${SUPPORT}`);
+      expect(idx, rel).toBeGreaterThan(-1);
+      const before = html.slice(0, idx);
+      const after = html.slice(idx);
+      expect(before.lastIndexOf("<!--email_off-->"), rel).toBeGreaterThan(
+        before.lastIndexOf("<!--/email_off-->"),
+      );
+      expect(after.indexOf("<!--/email_off-->"), rel).toBeGreaterThan(-1);
+    }
+  });
+
   it("advertises no address other than support@hackme.tech", () => {
     document.body.innerHTML = renderAccountPage(baseState(), sampleMarket());
     const seen = mailtoTargets(document.body.innerHTML);

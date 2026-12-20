@@ -10,6 +10,28 @@
  * bar and history before anything else runs.
  */
 import { authVerify } from "./adapters/exchangeApi";
+import { addressFromPubKey, longAddressFromPubKey } from "./adapters/labFixture";
+
+function hexToBytes(hex: string): Uint8Array {
+  const h = hex.trim().toLowerCase().replace(/^0x/, "");
+  const out = new Uint8Array(h.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+/** Local full-hash (or legacy-16) bind before calling the API — forged long fragments never leave the browser. */
+export function walletLoginPubKeyOwnsAddress(pubkeyHex: string, address: string): boolean {
+  try {
+    const pub = hexToBytes(pubkeyHex);
+    if (pub.length !== 32) return false;
+    const a = address.trim();
+    if (/^HMC-[0-9a-f]{64}$/i.test(a)) return longAddressFromPubKey(pub) === `HMC-${a.slice(4).toLowerCase()}`;
+    if (/^HMC-[0-9a-f]{16}$/i.test(a)) return addressFromPubKey(pub) === `HMC-${a.slice(4).toLowerCase()}`;
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 const MODE_KEY = "hackme.desk.loginMode.v1";
 const URL_KEY = "hackme.walletLogin.url.v1";
@@ -135,6 +157,9 @@ export async function completeWalletLoginFromLocation(): Promise<{ ok: true; add
   }
   const payload = parseWalletLoginHash(hash);
   if (!payload) return { ok: false, message: "HackMe login link is malformed — start again from the exchange" };
+  if (!walletLoginPubKeyOwnsAddress(payload.pubkeyHex, payload.address)) {
+    return { ok: false, message: "HackMe login link does not match the signed key — start again from the exchange" };
+  }
   const res = await authVerify({
     challenge_id: payload.challengeId,
     address: payload.address,
