@@ -165,7 +165,6 @@ export async function completeWalletLoginFromLocation(): Promise<{ ok: true; add
     address: payload.address,
     pubkey_ed25519: payload.pubkeyHex,
     sig_ed25519: payload.sigHex,
-    via: "hackme_wallet",
   });
   if (!res.ok) return { ok: false, message: res.message || "HackMe login was refused" };
   setWalletLoginMode(true);

@@ -856,7 +856,7 @@ export async function authVerify(
     address: string;
     pubkey_ed25519: string;
     sig_ed25519: string;
-    /** "hackme_wallet" when the HackMe node signed the challenge. */
+    /** Ignored by the API. Wallet-linked requires a /auth/wallet-challenge ceremony. */
     via?: string;
   },
   timeoutMs = 5_000,
