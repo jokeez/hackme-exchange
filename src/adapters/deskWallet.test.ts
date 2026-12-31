@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { addressFromPubKey } from "./labFixture";
+import { addressFromPubKey, longAddressFromPubKey } from "./labFixture";
 import * as ed from "@noble/ed25519";
 import { sha512 } from "@noble/hashes/sha512";
 
@@ -30,6 +30,10 @@ describe("deskWallet", () => {
     expect(id.address).toMatch(/^HMC-[0-9a-f]{16}$/);
     const pub = ed.getPublicKey(Uint8Array.from(a.match(/.{2}/g)!.map((x) => parseInt(x, 16))));
     expect(id.address).toBe(addressFromPubKey(pub));
+    expect(id.longAddress).toBe(longAddressFromPubKey(pub));
+    expect(id.longAddress).toMatch(/^HMC-[0-9a-f]{64}$/);
+    expect(id.longAddress).not.toBe(id.address);
+    expect(id.longAddress.startsWith(id.address)).toBe(true);
   }, 15_000);
 
   it("clearDeskSeed forces a new address on next identity", async () => {
