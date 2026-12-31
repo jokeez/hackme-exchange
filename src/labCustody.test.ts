@@ -10,16 +10,19 @@ import { safePaperWithdrawDest, validateLabWithdrawDestination } from "./labCust
 import { baseState, sampleMarket } from "./testFixtures";
 
 describe("validateLabWithdrawDestination (API-aligned)", () => {
-  it("accepts HMC- + 16 hex only for HMC", () => {
+  it("accepts HMC- + 16 hex and HMC- + 64 hex for HMC", () => {
     expect(validateLabWithdrawDestination("HMC", "HMC-ffffffffffffffff")).toEqual({ ok: true });
     expect(validateLabWithdrawDestination("hmc", "HMC-0123456789abcdef").ok).toBe(true);
+    expect(validateLabWithdrawDestination("HMC", "HMC-" + "ab".repeat(32)).ok).toBe(true);
     expect(validateLabWithdrawDestination("HMC", "HMC-ffff").ok).toBe(false);
+    expect(validateLabWithdrawDestination("HMC", "HMC-" + "ab".repeat(24)).ok).toBe(false);
     expect(validateLabWithdrawDestination("HMC", "paper-usdt-ops-wallet-01").ok).toBe(false);
   });
 
   it("SUP uses HMC- rail like HMC (API-aligned)", () => {
     expect(validateLabWithdrawDestination("SUP", "HMC-ffffffffffffffff")).toEqual({ ok: true });
     expect(validateLabWithdrawDestination("sup", "HMC-0123456789abcdef").ok).toBe(true);
+    expect(validateLabWithdrawDestination("SUP", "HMC-" + "cd".repeat(32)).ok).toBe(true);
     expect(validateLabWithdrawDestination("SUP", "paper-sup-ops-wallet-01").ok).toBe(false);
     expect(validateLabWithdrawDestination("SUP", "HMC-ffff").ok).toBe(false);
   });
