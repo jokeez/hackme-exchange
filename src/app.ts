@@ -1,6 +1,7 @@
 import "./styles.css";
 import QRCode from "qrcode";
 import { patchAccountFundsDom, patchDeskHoldPills, renderAccountPage, wireAccountFunding } from "./account";
+import { applyDeskDepositAddressReveal, deskDepositAddressChoice } from "./deskDepositAddress";
 import { validateLabWithdrawDestination, validateLabWithdrawAmount, withdrawMaxAmount } from "./labCustody";
 import {
   USDT_DEPOSIT_MIN,
@@ -5264,7 +5265,11 @@ async function showDepositAddrUi(asset: string): Promise<void> {
     toast(res.message, "warn");
     return;
   }
-  const dep = res.deposit_address;
+  const depChoice = deskDepositAddressChoice(res.deposit_address, res.deposit_address_long);
+  const depShort = depChoice.short;
+  const depLong = depChoice.long;
+  // Prefer the credited long form for new on-chain deposits; short stays valid.
+  const dep = depChoice.display;
   const connectAddr = getLabSessionMeta().address || (() => {
     try {
       return deskWalletIdentity().address;
@@ -5272,7 +5277,16 @@ async function showDepositAddrUi(asset: string): Promise<void> {
       return "";
     }
   })();
-  if (connectAddr && dep.toLowerCase() === connectAddr.toLowerCase()) {
+  const connectLong = (() => {
+    try {
+      return deskWalletIdentity().longAddress;
+    } catch {
+      return "";
+    }
+  })();
+  const selfForms = [connectAddr, connectLong].map((a) => String(a || "").trim().toLowerCase()).filter(Boolean);
+  const depForms = [depShort, depLong, dep].map((a) => String(a || "").trim().toLowerCase()).filter(Boolean);
+  if (selfForms.some((self) => depForms.includes(self))) {
     toast("Server returned Connect address as deposit — refuse (bug)", "warn");
     return;
   }
@@ -5282,6 +5296,7 @@ async function showDepositAddrUi(asset: string): Promise<void> {
   const chipsEl = document.getElementById("lab-deposit-chips");
   const qrHost = document.getElementById("lab-deposit-qr-host");
   const qrImg = document.getElementById("lab-deposit-qr") as HTMLImageElement | null;
+  applyDeskDepositAddressReveal(depChoice);
   if (reveal) reveal.hidden = false;
   if (addrInp) addrInp.value = dep;
   // Mark active asset pill
@@ -5298,9 +5313,9 @@ async function showDepositAddrUi(asset: string): Promise<void> {
       ].filter(Boolean);
       metaEl.hidden = false;
       metaEl.textContent = bits.join(" · ");
-    } else if (res.deposit_address_long) {
+    } else if (depChoice.meta) {
       metaEl.hidden = false;
-      metaEl.textContent = `Primary (legacy short) · also credited: long ${res.deposit_address_long}`;
+      metaEl.textContent = depChoice.meta;
     } else {
       metaEl.hidden = true;
       metaEl.textContent = "";
