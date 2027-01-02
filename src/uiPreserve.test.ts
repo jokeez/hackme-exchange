@@ -64,6 +64,25 @@ describe("uiPreserve", () => {
     expect((root.querySelector('[data-ledger-kind="fee"]') as HTMLElement).hidden).toBe(false);
   });
 
+  it("keeps the selected Withdraw tab across a remount", () => {
+    const dock = `
+      <button data-cash-tab="deposit" class="active" aria-selected="true"></button>
+      <button data-cash-tab="withdraw" aria-selected="false"></button>
+      <div data-cash-panel="deposit"></div>
+      <div data-cash-panel="withdraw" hidden></div>`;
+    document.body.innerHTML = `<div id="root">${dock}</div>`;
+    const root = document.getElementById("root")!;
+    const panel = (t: string) => root.querySelector<HTMLElement>(`[data-cash-panel="${t}"]`)!;
+    panel("deposit").hidden = true;
+    panel("withdraw").hidden = false;
+    const snap = captureEphemeralUi(root);
+    root.innerHTML = dock;
+    restoreEphemeralUi(root, snap);
+    expect(panel("withdraw").hidden).toBe(false);
+    expect(panel("deposit").hidden).toBe(true);
+    expect(root.querySelector('[data-cash-tab="withdraw"]')!.getAttribute("aria-selected")).toBe("true");
+  });
+
   it("capture on null root is null", () => {
     expect(captureEphemeralUi(null)).toBeNull();
     restoreEphemeralUi(null, null);

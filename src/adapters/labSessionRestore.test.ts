@@ -107,10 +107,19 @@ describe("repaintAfterSessionRestore", () => {
     expect(hooks.remount).not.toHaveBeenCalled();
   });
 
+  it("still remounts the account view when the ledger sync failed", () => {
+    const hooks = { remount: vi.fn(), patch: vi.fn() };
+    repaintAfterSessionRestore("account", hooks, false);
+    expect(hooks.remount).toHaveBeenCalledTimes(1);
+    repaintAfterSessionRestore("spot", hooks, false);
+    expect(hooks.remount).toHaveBeenCalledTimes(1);
+    expect(hooks.patch).not.toHaveBeenCalled();
+  });
+
   it("is used by the silent restore path", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/app.ts", "utf8");
-    const body = src.slice(src.indexOf("async function maybeAutoReconnectLabSession"));
-    expect(body.slice(0, body.indexOf("\n}\n"))).toContain("repaintAfterSessionRestore(");
+    const body = src.slice(src.indexOf("function maybeAutoReconnectLabSession"));
+    expect(body.slice(0, body.indexOf("/** Lab ledger sync"))).toContain("repaintAfterSessionRestore(");
   });
 });

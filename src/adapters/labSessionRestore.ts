@@ -79,7 +79,9 @@ export async function labSessionRestoreOrConnect(): Promise<LabReconnectResult> 
 export function repaintAfterSessionRestore(
   mainView: string,
   hooks: { remount: () => void; patch: () => void },
+  ledgerSynced = true,
 ): void {
+  // CSRF is live even when the ledger sync failed, and later restores are skipped.
   if (mainView === "account") hooks.remount();
-  else hooks.patch();
+  else if (ledgerSynced) hooks.patch();
 }

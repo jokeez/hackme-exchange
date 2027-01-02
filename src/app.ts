@@ -4282,6 +4282,10 @@ function render(): void {
     });
     wireLabApiButtons();
     wireFundsFunding();
+    // A fresh deep link wins over the tab kept from the previous render.
+    if (uiSnap && (pendingAccountSection === "deposit" || pendingAccountSection === "withdraw")) {
+      uiSnap.cashTab = undefined;
+    }
     applyPendingDeepLinks();
     if (isLabApiEnabled()) {
       void maybeAutoReconnectLabSession();
@@ -4293,6 +4297,12 @@ function render(): void {
     }
   }
   restoreEphemeralUi(app, uiSnap);
+  if (view === "account") {
+    // Restored values fire no events; resync limits, hints and the fee quote.
+    const wdAsset = document.getElementById("lab-wd-asset") as HTMLSelectElement | null;
+    const wdAmt = document.getElementById("lab-wd-amt") as HTMLInputElement | null;
+    if (wdAsset && (wdAsset.value !== "HMC" || wdAmt?.value)) wdAsset.dispatchEvent(new Event("change"));
+  }
   probeNodeOnline().then((ok) => {
     const el = document.getElementById("node-status");
     if (!el) return;
@@ -4673,52 +4683,69 @@ function settleOpenOrdersFromTickers(showToast = false): string[] {
 }
 
 /** Reconnect when address/seed survived reload but CSRF did not — cookie first, then desk/lab re-sign. */
-async function maybeAutoReconnectLabSession(): Promise<void> {
+let autoReconnectInFlight: Promise<void> | undefined;
+function maybeAutoReconnectLabSession(): Promise<void> {
+  // Boot and the first Account render both ask; one restore means one remount.
+  autoReconnectInFlight ??= autoReconnectLabSession().finally(() => {
+    autoReconnectInFlight = undefined;
+  });
+  return autoReconnectInFlight;
+}
+
+async function autoReconnectLabSession(): Promise<void> {
   const meta = getLabSessionMeta();
   if (meta.hasCsrf) return;
   if (!meta.address && !(isDeskConnectEnabled() && hasDeskSeed())) return;
   const desk = isDeskConnectEnabled();
-  const msg =
+  const msgEl = () =>
     document.getElementById(desk ? "desk-api-msg" : "lab-api-msg") ||
     document.getElementById("lab-api-msg") ||
     document.getElementById("desk-api-msg");
-  if (msg) msg.textContent = "Restoring desk session…";
+  const setMsg = (text: string) => {
+    const el = msgEl();
+    if (el) el.textContent = text;
+  };
+  setMsg("Restoring desk session…");
   const res = await labSessionRestoreOrConnect();
   if (!res.ok) {
-    if (msg) msg.textContent = res.message;
+    setMsg(res.message);
     return;
   }
   const sync = await syncLabBalancesAndBook(state, market);
+  let note = sync.ok ? "" : sync.message;
   if (sync.ok) {
     saveState(state);
-    const note =
+    const via =
       res.via === "session"
         ? "Session restored from cookie"
         : res.via === "desk"
           ? "Desk wallet reconnected"
           : "Fixture re-signed";
-    if (msg) msg.textContent = `${note} · ${res.address.slice(0, 14)}…`;
-    // Silent restore on page load (cookie / saved desk seed) — the user did nothing, so no
-    // toast; two stacked "reconnected" toasts used to cover the Sell button on every visit.
-    // Without CSRF a remount would start another restore.
-    repaintAfterSessionRestore(getLabSessionMeta().hasCsrf ? state.mainView : "", {
+    note = `${via} · ${res.address.slice(0, 14)}…`;
+  }
+  setMsg(note);
+  // Silent restore on page load (cookie / saved desk seed) — the user did nothing, so no
+  // toast; two stacked "reconnected" toasts used to cover the Sell button on every visit.
+  // Without CSRF a remount would start another restore.
+  repaintAfterSessionRestore(
+    getLabSessionMeta().hasCsrf ? state.mainView : "",
+    {
       remount: () => {
-        if (market) {
+        if (sync.ok && market) {
           if (repairStaleEquityBaseline(state, market)) saveState(state);
           snapshotEquity(state, market);
         }
         render();
-        const again = msg?.id ? document.getElementById(msg.id) : null;
-        if (again && msg) again.textContent = msg.textContent;
+        restoreStickyRecoveryCodes();
+        setMsg(note);
       },
       patch: refreshAccountAfterLab,
-    });
-    patchOpenSettingsWalletChrome();
-  } else if (msg) {
-    msg.textContent = sync.message;
-    if (isHubEmbed() && isSessionRequiredError(sync)) {
-      toast(hubEmbedSessionBlockedHint(), "warn");
-    }
+    },
+    sync.ok,
+  );
+  if (sync.ok) patchOpenSettingsWalletChrome();
+  else if (isHubEmbed() && isSessionRequiredError(sync)) {
+    toast(hubEmbedSessionBlockedHint(), "warn");
   }
 }
 
