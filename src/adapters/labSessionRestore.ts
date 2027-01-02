@@ -70,3 +70,18 @@ export async function labSessionRestoreOrConnect(): Promise<LabReconnectResult> 
     message: "session required — Connect desk wallet",
   };
 }
+
+/**
+ * Repaint after a silent session restore. The account view is painted before CSRF is back, so
+ * its 2FA status and custody controls were wired as signed out. Only a full remount re-reads
+ * them; patching balances alone leaves Withdraw locked behind "Enable 2FA first".
+ */
+export function repaintAfterSessionRestore(
+  mainView: string,
+  hooks: { remount: () => void; patch: () => void },
+  ledgerSynced = true,
+): void {
+  // CSRF is live even when the ledger sync failed, and later restores are skipped.
+  if (mainView === "account") hooks.remount();
+  else if (ledgerSynced) hooks.patch();
+}

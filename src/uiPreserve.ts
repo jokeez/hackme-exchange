@@ -14,6 +14,8 @@ export type UiSnap = {
   fields: Record<string, UiFieldSnap>;
   /** groupKey → active filter value (e.g. data-ledger-filter) */
   chips: Record<string, string>;
+  /** Selected Deposit/Withdraw tab on Account. */
+  cashTab?: string;
   scrollY: number;
   scrollables: Record<string, number>;
   focus?: { id: string; start?: number; end?: number };
@@ -91,7 +93,10 @@ export function captureEphemeralUi(root: ParentNode | null | undefined): UiSnap 
     }
   }
 
+  const cashTab = root.querySelector<HTMLElement>('[data-cash-panel]:not([hidden])')?.dataset.cashPanel;
+
   return {
+    cashTab,
     details,
     fields,
     chips,
@@ -112,6 +117,17 @@ export function restoreEphemeralUi(root: ParentNode | null | undefined, snap: Ui
       el.open = snap.details[key]!;
     }
   });
+
+  if (snap.cashTab) {
+    root.querySelectorAll<HTMLElement>("[data-cash-tab]").forEach((btn) => {
+      const on = btn.dataset.cashTab === snap.cashTab;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    root.querySelectorAll<HTMLElement>("[data-cash-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.cashPanel !== snap.cashTab;
+    });
+  }
 
   for (const [id, field] of Object.entries(snap.fields)) {
     const el = root.querySelector(`#${cssEscape(id)}`) as
