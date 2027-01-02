@@ -8,6 +8,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -24,12 +25,14 @@ const loop = (k) => {
   if (u.protocol !== "http:" || u.hostname !== "127.0.0.1" || u.port === "8080") throw new Error(`${k} must be an isolated loopback URL`);
   return u.origin;
 };
+if (Object.values(os.networkInterfaces()).flat().some((i) => i && !i.internal)) throw new Error("refusing to run outside a private network namespace");
 const API = loop("LA_API"), NODE = loop("LA_NODE"), HUB = loop("LA_HUB");
 const PORT = Number(new URL(API).port) + 2;
 const VITE = `http://127.0.0.1:${PORT}`;
 const SPA = "https://exchange.hackme.tech";
 const seed = fs.readFileSync(need("LA_SEED_FILE"), "utf8").trim();
 const destLong = need("LA_DEST_LONG"), destShort = need("LA_DEST_SHORT");
+if (!/^HMC-[0-9a-f]{64}$/.test(destLong) || !/^HMC-[0-9a-f]{16}$/.test(destShort)) throw new Error("LA_DEST_LONG/LA_DEST_SHORT have the wrong form");
 const U = 1e8;
 
 let current = "setup";
@@ -46,6 +49,14 @@ function totp(b32, step) {
   const ctr = Buffer.alloc(8); ctr.writeBigUInt64BE(BigInt(step));
   const h = crypto.createHmac("sha1", key).update(ctr).digest();
   return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, "0");
+}
+
+const totpStep = () => Math.floor(Date.now() / 30000);
+// Leave room so a code for the oldest accepted step is still valid on arrival.
+async function safeTotpStep() {
+  const left = 30000 - (Date.now() % 30000);
+  if (left < 8000) await new Promise((r) => setTimeout(r, left + 500));
+  return totpStep();
 }
 
 process.env.VITE_INTEGRATION_MODE = "paper";
@@ -129,7 +140,7 @@ const inPage = (page, fn, arg) => page.evaluate(`(async (arg) => {
   const wl = await import("/src/walletLogin.ts");
   const custody = await import("/src/labCustody.ts");
   const dep = await import("/src/deskDepositAddress.ts");
-  const hmc = async () => { const r = await api.fetchExchangeBalances(); return (r.balances || []).find((b) => b.asset === "HMC") || { amount: 0, reserved: 0 }; };
+  const hmc = async () => { const r = await api.fetchExchangeBalances(); if (!r.ok) throw new Error("balances " + r.code); return (r.balances || []).find((b) => b.asset === "HMC") || { amount: 0, reserved: 0 }; };
   const login = async (seed, addr) => { const id = fx.labFixtureIdentity(seed); const ch = await api.authChallenge(addr);
     return api.authVerify({ challenge_id: ch.challenge_id, address: addr, pubkey_ed25519: id.pubkeyHex, sig_ed25519: fx.signLabFixtureMessage(ch.message, seed) }); };
   return (${fn})(arg);
@@ -191,11 +202,13 @@ try {
   const d = await inPage(page, () => api.fetchDepositAddress("HMC"));
   const shownDep = await page.inputValue("#lab-deposit-addr");
   const meta = await page.locator("#lab-deposit-meta").innerText();
-  check(shownDep === d.deposit_address_long && meta.includes(d.deposit_address), `deposit UI ${shownDep} / ${meta}`);
+  check(shownDep === d.deposit_address_long && /^HMC-[0-9a-f]{64}$/.test(shownDep) && meta.split(/[^A-Za-z0-9-]+/).includes(d.deposit_address), `deposit UI ${shownDep} / ${meta}`);
   pass("deposit panel shows long form and lists the legacy form");
 
   current = "balance-ui";
   await page.waitForFunction(() => Number(document.getElementById("lab-wd-avail")?.dataset.hmc) === 40, null, { timeout: 20000 });
+  const avail = await page.locator("#lab-wd-avail").textContent();
+  check(/\b40(\.0+)? HMC/.test(avail || ""), `balance text ${avail}`);
   pass("account view shows the credited 40 HMC");
 
   current = "order.place-cancel";
@@ -207,24 +220,28 @@ try {
     if (!r.ok) return { err: r.code + " " + r.message };
     const held = (await hmc()).reserved;
     const c = await api.cancelExchangeOrder(r.order.id);
-    return { held, ok: c.ok, after: (await hmc()).reserved };
+    const after = await hmc();
+    return { held, ok: c.ok, after: after.reserved, amount: after.amount };
   });
-  check(o.ok && o.held === 30 * U && o.after === 0, JSON.stringify(o));
+  check(o.ok && o.held === 30 * U && o.after === 0 && o.amount === 40 * U, JSON.stringify(o));
   pass("adapter built, placed and cancelled a 30 HMC sell; reserve released");
 
   current = "2fa.enroll";
   const setup = await inPage(page, () => api.auth2faSetup());
   check(setup.ok, `2fa setup ${setup.code}`);
-  const step = Math.floor(Date.now() / 30000);
+  const step = await safeTotpStep();
   const conf = await inPage(page, (c) => api.auth2faConfirm(c), totp(setup.secret_base32, step - 1));
   check(conf.ok, `2fa confirm ${conf.code}`);
+  check(conf.recovery_codes?.length, "2fa confirm returned no recovery codes");
   pass("per-user TOTP enrolled through adapter");
   await page.goto("about:blank");
   await page.goto(`${SPA}/#account/withdraw`);
 
   current = "withdraw-ui.long";
-  await page.locator("#btn-acct-withdraw").first().click();
-  await page.fill("#lab-wd-2fa", totp(setup.secret_base32, step));
+  // The deep link must survive the remounts after restore and the 2FA status read.
+  await page.waitForSelector("#btn-lab-wd-request:not([disabled])", { state: "attached", timeout: 30000 });
+  check(await page.locator("#acct-cash-withdraw").isVisible(), "withdraw tab closed after session restore");
+  await page.fill("#lab-wd-2fa", totp(setup.secret_base32, Math.max(step, await safeTotpStep())));
   await page.selectOption("#lab-wd-asset", "HMC");
   await page.fill("#lab-wd-amt", "5");
   await page.fill("#lab-wd-dest", destLong);
@@ -233,7 +250,7 @@ try {
     page.click("#btn-lab-wd-request"),
   ]);
   const wj = await wr.json();
-  check(wr.ok() && wj.withdraw.destination === destLong, `withdraw ${wr.status()} ${wj.code || ""}`);
+  check(wr.ok() && wj.withdraw.destination === destLong && wj.withdraw.asset === "HMC" && wj.withdraw.amount === 5 * U, `withdraw ${wr.status()} ${wj.code || ""}`);
   pass("withdraw form submitted 5 HMC with TOTP to an external long destination");
   await ctx.close();
 
@@ -249,7 +266,7 @@ try {
 
   current = "short-login.same-account";
   const sl = await inPage(page, async ({ s, a }) => { await api.authLogout(); const r = await login(s, a); return { ok: r.ok, address: r.address, b: (await hmc()).amount }; }, { s: seed, a: body.address });
-  check(sl.ok && sl.address === body.address && sl.b === dc.b && sl.b > 0, JSON.stringify(sl));
+  check(sl.ok && sl.address === body.address && sl.b === dc.b && sl.b === 35 * U - (wj.withdraw.fee || 0), JSON.stringify(sl));
   pass(`short login through adapter sees the same ${sl.b / U} HMC`);
 
   current = "login.prefix-only";
@@ -263,9 +280,9 @@ try {
     const selfCheck = custody.validateLabWithdrawDestination("HMC", self, a);
     const okCheck = custody.validateLabWithdrawDestination("HMC", dest, a);
     const r = await api.requestWithdraw({ asset: "HMC", amount: 5e8, destination: dest, totp_code: arg.code });
-    return { self: selfCheck.ok, valid: okCheck.ok, ok: r.ok, dest: r.withdraw?.destination, err: r.code };
+    return { self: selfCheck.ok, valid: okCheck.ok, ok: r.ok, dest: r.withdraw?.destination, asset: r.withdraw?.asset, amount: r.withdraw?.amount, err: r.code };
   }, { s: seed, a: body.address, dest: destShort, self: shown, code: conf.recovery_codes[0] });
-  check(!w2.self && w2.valid && w2.ok && w2.dest === destShort, JSON.stringify(w2));
+  check(!w2.self && w2.valid && w2.ok && w2.dest === destShort && w2.asset === "HMC" && w2.amount === 5 * U, JSON.stringify(w2));
   pass("adapter withdrew 5 HMC (2FA recovery code) to short destination; own long form caught client-side");
 } catch (e) {
   code = 1;
