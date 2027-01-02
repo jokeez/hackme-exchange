@@ -186,6 +186,7 @@ function renderSecurity2faCard(
             <div>
               <p class="acct-2fa-enabled-title">Authenticator active</p>
               <p class="muted small acct-2fa-enabled-sub" id="lab-2fa-recovery-left"></p>
+              <p class="muted small acct-2fa-enabled-sub" id="lab-2fa-withdraw-cooldown" hidden></p>
             </div>
           </div>
           <section class="acct-2fa-recovery-block" id="lab-2fa-recovery-block" hidden>
