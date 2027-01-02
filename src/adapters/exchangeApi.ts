@@ -695,7 +695,15 @@ export async function authSessionRestore(
 }
 
 export type TwoFAStatusResponse =
-  | { ok: true; enabled: boolean; pending: boolean; recovery_left?: number; note?: string }
+  | {
+      ok: true;
+      enabled: boolean;
+      pending: boolean;
+      recovery_left?: number;
+      note?: string;
+      withdraw_cooldown_until?: string;
+      withdraw_cooldown_sec?: number;
+    }
   | ExchangeApiError;
 
 export type TwoFASetupResponse =

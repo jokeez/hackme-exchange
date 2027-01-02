@@ -485,6 +485,7 @@ let tradingGuards: TradingGuards = { ...DEFAULT_TRADING_GUARDS };
 /** Lab fee-collection address from /health `fee_wallet` (null → hide UI). */
 let labFeeWallet: string | null = null;
 let labUser2faEnabled = false;
+let lab2faWithdrawCooldownUntil = "";
 let labDepositEnabled = true;
 let labWithdrawEnabled = true;
 /** Last /health edge snapshot for Settings → Wallet HOLD badges. */
@@ -5697,6 +5698,11 @@ async function labWithdrawRequestUi(): Promise<void> {
     if (!res.ok) {
       const reject = formatExchangeReject(res);
       const lower = `${res.code || ""} ${res.message}`.toLowerCase();
+      if (lower.includes("cooldown") || (res.code || "") === "withdraw_2fa_cooldown") {
+        if (msg) msg.textContent = reject;
+        toast(reject, "warn");
+        return;
+      }
       if (lower.includes("2fa") || lower.includes("totp")) {
         document.getElementById("acct-security-2fa")?.scrollIntoView({ behavior: "smooth", block: "center" });
         if (msg) msg.textContent = `${reject} — enroll 2FA below if needed`;
@@ -5914,6 +5920,17 @@ function applyLab2faPanels(enabled: boolean, pending: boolean, recoveryLeft = 0)
   if (!pending) clearTotpQr();
   const leftEl = document.getElementById("lab-2fa-recovery-left");
   if (leftEl) leftEl.textContent = enabled ? `Recovery codes remaining: ${recoveryLeft}` : "";
+  const coolEl = document.getElementById("lab-2fa-withdraw-cooldown");
+  if (coolEl) {
+    const until = lab2faWithdrawCooldownUntil;
+    if (enabled && until) {
+      coolEl.hidden = false;
+      coolEl.textContent = `Withdrawals stay locked until ${until} after 2FA enrollment.`;
+    } else {
+      coolEl.hidden = true;
+      coolEl.textContent = "";
+    }
+  }
   if (wd2fa) {
     wd2fa.placeholder = enabled ? "TOTP or recovery code" : "enable 2FA first";
     wd2fa.inputMode = "text";
@@ -6097,6 +6114,7 @@ async function lab2faRefreshUi(): Promise<void> {
     if (msg) msg.textContent = res.message;
     return;
   }
+  lab2faWithdrawCooldownUntil = String(res.withdraw_cooldown_until || "").trim();
   applyLab2faPanels(res.enabled, res.pending, res.recovery_left ?? 0);
   if (msg) msg.textContent = res.note || "";
   // Pending enrollment after reload — restore QR from cache or resume via setup.
