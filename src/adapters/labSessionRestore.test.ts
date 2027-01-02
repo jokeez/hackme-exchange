@@ -7,7 +7,7 @@ import {
   clearLabSessionMeta,
   getLabSessionMeta,
 } from "./exchangeApi";
-import { labSessionRestoreOrConnect } from "./labSessionRestore";
+import { labSessionRestoreOrConnect, repaintAfterSessionRestore } from "./labSessionRestore";
 
 describe("authSessionRestore", () => {
   const prevFetch = globalThis.fetch;
@@ -89,5 +89,28 @@ describe("labSessionRestoreOrConnect", () => {
       via: "session",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("repaintAfterSessionRestore", () => {
+  it("remounts the account view so 2FA and custody controls see the restored session", () => {
+    const hooks = { remount: vi.fn(), patch: vi.fn() };
+    repaintAfterSessionRestore("account", hooks);
+    expect(hooks.remount).toHaveBeenCalledTimes(1);
+    expect(hooks.patch).not.toHaveBeenCalled();
+  });
+
+  it("keeps the light refresh on other views", () => {
+    const hooks = { remount: vi.fn(), patch: vi.fn() };
+    repaintAfterSessionRestore("spot", hooks);
+    expect(hooks.patch).toHaveBeenCalledTimes(1);
+    expect(hooks.remount).not.toHaveBeenCalled();
+  });
+
+  it("is used by the silent restore path", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/app.ts", "utf8");
+    const body = src.slice(src.indexOf("async function maybeAutoReconnectLabSession"));
+    expect(body.slice(0, body.indexOf("\n}\n"))).toContain("repaintAfterSessionRestore(");
   });
 });

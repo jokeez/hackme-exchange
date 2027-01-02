@@ -138,7 +138,7 @@ import {
 } from "./adapters/exchangeApi";
 import { labFixtureConnect, labFixtureIdentity } from "./adapters/labFixture";
 import { clearDeskSeed, clearDeskLogoutHold, deskWalletConnect, deskWalletIdentity, buildDeskSeedBackup, hasDeskSeed, markDeskLogoutHold, parseDeskSeedImport, persistDeskSeed, deskSeedStorageKind, lastKnownDeskAddress, isDeskBackupDone, markDeskBackupDone } from "./adapters/deskWallet";
-import { labSessionRestoreOrConnect } from "./adapters/labSessionRestore";
+import { labSessionRestoreOrConnect, repaintAfterSessionRestore } from "./adapters/labSessionRestore";
 import { completeWalletLoginFromLocation, isWalletLoginMode, setWalletLoginMode, startWalletLogin } from "./walletLogin";
 import {
   cancelLabOrder,
@@ -4700,7 +4700,19 @@ async function maybeAutoReconnectLabSession(): Promise<void> {
     if (msg) msg.textContent = `${note} · ${res.address.slice(0, 14)}…`;
     // Silent restore on page load (cookie / saved desk seed) — the user did nothing, so no
     // toast; two stacked "reconnected" toasts used to cover the Sell button on every visit.
-    refreshAccountAfterLab();
+    // Without CSRF a remount would start another restore.
+    repaintAfterSessionRestore(getLabSessionMeta().hasCsrf ? state.mainView : "", {
+      remount: () => {
+        if (market) {
+          if (repairStaleEquityBaseline(state, market)) saveState(state);
+          snapshotEquity(state, market);
+        }
+        render();
+        const again = msg?.id ? document.getElementById(msg.id) : null;
+        if (again && msg) again.textContent = msg.textContent;
+      },
+      patch: refreshAccountAfterLab,
+    });
     patchOpenSettingsWalletChrome();
   } else if (msg) {
     msg.textContent = sync.message;
